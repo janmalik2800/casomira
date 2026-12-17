@@ -15,15 +15,14 @@
       </button>
       <div class="projekty" id="projekty" hidden>
         <ul id="projekty-seznam"></ul>
-        <div class="novy">
-          <input id="novy-nazev" placeholder="Nový projekt" maxlength="60" spellcheck="false">
+        <button class="pridat" id="pridat"><span class="plus">+</span>Nový projekt</button>
+        <div class="novy" id="novy" hidden>
+          <input id="novy-nazev" placeholder="Název projektu" maxlength="60" spellcheck="false">
           <button id="novy-tl">Založit</button>
         </div>
         <p class="chyba" id="projekt-chyba" hidden></p>
       </div>
     </div>
-    <input class="ukol" id="ukol" list="nedavne-tipy" placeholder="Na čem pracuješ?" spellcheck="false">
-    <datalist id="nedavne-tipy"></datalist>
     <div class="cas-radek">
       <div>
         <div class="cas cisla" id="cas">00:00:00</div>
@@ -50,8 +49,6 @@
   </nav>
 
   <section class="obsah" id="casovac">
-    <h2>Nedávné úkoly</h2>
-    <ul class="seznam" id="nedavne"></ul>
     <h2>Nastavení</h2>
     <div class="prepni" id="p-lista"><span>Malá lišta s časem</span><span class="spinac"></span></div>
     <div class="prepni" id="p-start"><span>Spustit po zapnutí počítače</span><span class="spinac"></span></div>
@@ -91,7 +88,7 @@
 <script src="spolecne.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-let posledniUkol = null, posledniProjekt = null, psani = false, stavProjektu = null;
+let posledniProjekt = null, stavProjektu = null;
 
 function vykresli(s) {
   $('cas').textContent = s.today_hms;
@@ -103,40 +100,16 @@ function vykresli(s) {
   stavProjektu = s;
   if (s.project !== posledniProjekt) {
     const prvni = posledniProjekt === null;
-    posledniProjekt = s.project; posledniUkol = null;
+    posledniProjekt = s.project;
     if (!prvni && !$('prehled').hidden) prehled();
   }
   $('dnes').textContent = s.today_hm;
   $('b-dnes').textContent = s.today_hm;
   $('b-tyden').textContent = s.week_hm;
   $('b-mesic').textContent = s.month_hm;
-  if (!psani && s.task !== posledniUkol) { $('ukol').value = s.task; }
-  if (s.task !== posledniUkol) { posledniUkol = s.task; nedavne(s.recent, s.task); }
   $('p-lista').classList.toggle('on', s.bar);
   $('p-start').classList.toggle('on', s.autostart);
 }
-
-function nedavne(list, aktualni) {
-  $('nedavne-tipy').innerHTML = list.map(t => `<option value="${esc(t)}">`).join('');
-  const ul = $('nedavne');
-  const jine = list.filter(t => t !== aktualni);
-  if (!jine.length) { ul.innerHTML = '<li class="prazdne">Zatím žádné další úkoly</li>'; return; }
-  ul.innerHTML = jine.map(t => `<li class="klik" data-u="${esc(t)}"><span class="text">${esc(t)}</span><span class="vpravo">Přepnout</span></li>`).join('');
-  ul.querySelectorAll('li.klik').forEach(li => li.onclick = () => api().set_task(li.dataset.u).then(obnov));
-}
-
-function ulozUkol() {
-  psani = false;
-  const v = $('ukol').value.trim();
-  if (v && v !== posledniUkol) api().set_task(v).then(obnov);
-  else $('ukol').value = posledniUkol || '';
-}
-$('ukol').addEventListener('focus', () => psani = true);
-$('ukol').addEventListener('blur', ulozUkol);
-$('ukol').addEventListener('keydown', e => {
-  if (e.key === 'Enter') { e.preventDefault(); $('ukol').blur(); }
-  if (e.key === 'Escape') { e.stopPropagation(); $('ukol').value = posledniUkol || ''; psani = false; $('ukol').blur(); }
-});
 
 $('tl').onclick = () => api().toggle().then(obnov);
 
@@ -147,7 +120,10 @@ function otevriProjekty() {
   $('projekty').hidden = false;
   $('projekt-tl').setAttribute('aria-expanded', 'true');
   $('projekt-chyba').hidden = true;
+  const rozepsano = $('novy-nazev').value.trim() !== '';
+  $('novy').hidden = !rozepsano; $('pridat').hidden = rozepsano;
   vykresliProjekty();
+  if (rozepsano) $('novy-nazev').focus();
 }
 function zavriProjekty() {
   if (prejmenovavam !== null) ulozPrejmenovani();
@@ -199,6 +175,7 @@ function zalozProjekt() {
 }
 $('projekt-tl').onclick = () => projektyOtevrene() ? zavriProjekty() : otevriProjekty();
 $('novy-tl').onclick = zalozProjekt;
+$('pridat').onclick = () => { $('pridat').hidden = true; $('novy').hidden = false; $('novy-nazev').focus(); };
 $('novy-nazev').addEventListener('keydown', e => {
   if (e.key === 'Enter') { e.preventDefault(); zalozProjekt(); }
 });

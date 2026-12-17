@@ -31,15 +31,15 @@ input { font: inherit; color: inherit; }
   color: #FFFFFF;
   padding: 22px 24px 20px;
 }
-.projekt-obal { position: relative; margin: -4px 0 8px -8px; }
+.projekt-obal { position: relative; margin: -6px 0 0 -8px; }
 .projekt-tl {
-  display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
-  color: #FFFFFF; font-size: 13px; font-weight: 600;
-  padding: 4px 8px; border-radius: 7px; transition: background-color .15s;
+  display: inline-flex; align-items: center; gap: 8px; max-width: 100%;
+  color: #FFFFFF; font-size: 17px; font-weight: 600;
+  padding: 4px 8px; border-radius: 8px; transition: background-color .15s;
 }
 .projekt-tl:hover, .projekt-tl[aria-expanded="true"] { background: var(--zelena-hover); }
 .projekt-tl span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.projekt-tl svg { width: 12px; height: 12px; flex-shrink: 0; }
+.projekt-tl svg { width: 14px; height: 14px; flex-shrink: 0; }
 .projekty {
   position: absolute; left: 0; right: -8px; top: calc(100% + 6px); z-index: 10;
   background: #FFFFFF; color: var(--cerna); border-radius: 12px; padding: 6px;
@@ -62,6 +62,14 @@ input { font: inherit; color: inherit; }
   flex: 1; min-width: 0; border: 1px solid var(--cara); border-radius: 7px; padding: 6px 8px; outline: none; background: #FFFFFF;
 }
 .projekty li.uprava input:focus, .novy input:focus { border-color: var(--zelena); }
+.pridat {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+  padding: 9px 10px; margin-top: 4px; border-top: 1px solid var(--cara); border-radius: 0 0 8px 8px; font-weight: 600;
+  transition: background-color .15s;
+}
+.pridat:hover { background: var(--plocha); }
+.pridat .plus { font-size: 20px; line-height: 16px; width: 16px; text-align: center; color: var(--zelena); }
+.pridat[hidden], .novy[hidden] { display: none; }
 .novy { display: flex; gap: 6px; padding: 6px 4px 2px; margin-top: 4px; border-top: 1px solid var(--cara); }
 .novy button { padding: 6px 12px; border-radius: 7px; background: var(--zelena); color: #FFFFFF; font-weight: 600; transition: background-color .15s; }
 .novy button:hover { background: var(--zelena-hover); }

@@ -528,6 +528,14 @@ def place_bar(api):
         pass
 
 
+def clear_page_cache():
+    """WebView2 keeps old copies of ui/ files; after an update the window would show the old page."""
+    import shutil
+    base = os.path.join(DATA_DIR, 'webview', 'EBWebView', 'Default')
+    for name in ('Cache', 'Code Cache', 'Service Worker'):
+        shutil.rmtree(os.path.join(base, name), ignore_errors=True)
+
+
 def main():
     try:
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('Casomira')
@@ -537,6 +545,7 @@ def main():
     if ctypes.get_last_error() == 183:  # already running
         return
     api = Api()
+    clear_page_cache()
     create_windows(api)
 
     def started():
