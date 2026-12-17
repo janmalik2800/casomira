@@ -12,7 +12,8 @@ Co umí:
 
 ## Instalace přes Claude Code
 
-Stáhni repo, otevři složku v Claude Code a vlož mu tohle:
+Stáhni repo příkazem `git clone https://github.com/janmalik2800/casomira` (nebo na GitHubu Code, Download ZIP),
+otevři složku v Claude Code a vlož mu tohle:
 
 ```
 Nainstaluj mi appku Časomíra z této složky na Windows.
