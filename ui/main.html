@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>Časomíra</title>
+<link rel="stylesheet" href="styl.css">
+</head>
+<body>
+<div class="okno">
+  <header class="hlava">
+    <div class="projekt-obal" id="projekt-obal">
+      <button class="projekt-tl" id="projekt-tl" aria-haspopup="true" aria-expanded="false">
+        <span id="projekt-nazev"></span>
+        <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5l3 3 3-3"/></svg>
+      </button>
+      <div class="projekty" id="projekty" hidden>
+        <ul id="projekty-seznam"></ul>
+        <div class="novy">
+          <input id="novy-nazev" placeholder="Nový projekt" maxlength="60" spellcheck="false">
+          <button id="novy-tl">Založit</button>
+        </div>
+        <p class="chyba" id="projekt-chyba" hidden></p>
+      </div>
+    </div>
+    <input class="ukol" id="ukol" list="nedavne-tipy" placeholder="Na čem pracuješ?" spellcheck="false">
+    <datalist id="nedavne-tipy"></datalist>
+    <div class="cas-radek">
+      <div>
+        <div class="cas cisla" id="cas">00:00:00</div>
+        <div class="stav" id="stav">Zastaveno</div>
+      </div>
+      <button class="hlavni-tl" id="tl" aria-label="Start"></button>
+    </div>
+  </header>
+
+  <div class="dnes-radek">
+    <span id="tyden"></span>
+    <span class="dnes">Odpracováno dnes <b id="dnes">0 h 00 min</b>
+      <span class="bublina">
+        <div><span>Dnes</span><b id="b-dnes"></b></div>
+        <div><span>Tento týden</span><b id="b-tyden"></b></div>
+        <div><span>Tento měsíc</span><b id="b-mesic"></b></div>
+      </span>
+    </span>
+  </div>
+
+  <nav class="prepinac">
+    <button class="on" data-tab="casovac">Časovač</button>
+    <button data-tab="prehled">Přehled</button>
+  </nav>
+
+  <section class="obsah" id="casovac">
+    <h2>Nedávné úkoly</h2>
+    <ul class="seznam" id="nedavne"></ul>
+    <h2>Nastavení</h2>
+    <div class="prepni" id="p-lista"><span>Malá lišta s časem</span><span class="spinac"></span></div>
+    <div class="prepni" id="p-start"><span>Spustit po zapnutí počítače</span><span class="spinac"></span></div>
+    <p class="pozn">Po 15 minutách bez myši a klávesnice se čas zastaví a Časomíra se zeptá, jestli to byla práce.
+      Čas, lišta i Přehled ukazují jen vybraný projekt. Křížek okno jen schová a čas běží dál.
+      Úplně vypnout jde přes ikonu vedle hodin.</p>
+  </section>
+
+  <section class="obsah" id="prehled" hidden>
+    <div class="obdobi">
+      <div class="druh" id="druh">
+        <button data-k="den" class="on">Den</button>
+        <button data-k="tyden">Týden</button>
+        <button data-k="mesic">Měsíc</button>
+      </div>
+      <div class="posun">
+        <button id="r-zpet" aria-label="Předchozí">‹</button>
+        <button id="r-dal" aria-label="Další">›</button>
+      </div>
+    </div>
+    <div class="r-nazev" id="r-nazev"></div>
+
+    <div class="souhrn">
+      <div><span>Odpracováno</span><b class="cisla" id="r-celkem"></b></div>
+      <div><span>Aktivita</span><b class="cisla" id="r-aktivita"></b></div>
+      <div><span>Nejvíc v</span><b id="r-top"></b></div>
+    </div>
+
+    <div class="graf" id="graf"></div>
+    <div id="r-seznam"></div>
+
+    <h2>Aplikace</h2>
+    <div id="appky"></div>
+  </section>
+</div>
+
+<script src="spolecne.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let posledniUkol = null, posledniProjekt = null, psani = false, stavProjektu = null;
+
+function vykresli(s) {
+  $('cas').textContent = s.today_hms;
+  $('stav').textContent = s.waiting ? 'Čeká na odpověď, jestli to byla práce' : (s.running ? 'Čas běží' : 'Zastaveno');
+  const tl = $('tl');
+  tl.innerHTML = s.running ? IKONA_PAUZA : IKONA_START;
+  tl.setAttribute('aria-label', s.running ? 'Pauza' : 'Start');
+  $('projekt-nazev').textContent = s.project_name;
+  stavProjektu = s;
+  if (s.project !== posledniProjekt) {
+    const prvni = posledniProjekt === null;
+    posledniProjekt = s.project; posledniUkol = null;
+    if (!prvni && !$('prehled').hidden) prehled();
+  }
+  $('dnes').textContent = s.today_hm;
+  $('b-dnes').textContent = s.today_hm;
+  $('b-tyden').textContent = s.week_hm;
+  $('b-mesic').textContent = s.month_hm;
+  if (!psani && s.task !== posledniUkol) { $('ukol').value = s.task; }
+  if (s.task !== posledniUkol) { posledniUkol = s.task; nedavne(s.recent, s.task); }
+  $('p-lista').classList.toggle('on', s.bar);
+  $('p-start').classList.toggle('on', s.autostart);
+}
+
+function nedavne(list, aktualni) {
+  $('nedavne-tipy').innerHTML = list.map(t => `<option value="${esc(t)}">`).join('');
+  const ul = $('nedavne');
+  const jine = list.filter(t => t !== aktualni);
+  if (!jine.length) { ul.innerHTML = '<li class="prazdne">Zatím žádné další úkoly</li>'; return; }
+  ul.innerHTML = jine.map(t => `<li class="klik" data-u="${esc(t)}"><span class="text">${esc(t)}</span><span class="vpravo">Přepnout</span></li>`).join('');
+  ul.querySelectorAll('li.klik').forEach(li => li.onclick = () => api().set_task(li.dataset.u).then(obnov));
+}
+
+function ulozUkol() {
+  psani = false;
+  const v = $('ukol').value.trim();
+  if (v && v !== posledniUkol) api().set_task(v).then(obnov);
+  else $('ukol').value = posledniUkol || '';
+}
+$('ukol').addEventListener('focus', () => psani = true);
+$('ukol').addEventListener('blur', ulozUkol);
+$('ukol').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); $('ukol').blur(); }
+  if (e.key === 'Escape') { e.stopPropagation(); $('ukol').value = posledniUkol || ''; psani = false; $('ukol').blur(); }
+});
+
+$('tl').onclick = () => api().toggle().then(obnov);
+
+// ---- projects: open with the button, close by clicking elsewhere or Esc; typed text is kept ----
+let prejmenovavam = null;
+function projektyOtevrene() { return !$('projekty').hidden; }
+function otevriProjekty() {
+  $('projekty').hidden = false;
+  $('projekt-tl').setAttribute('aria-expanded', 'true');
+  $('projekt-chyba').hidden = true;
+  vykresliProjekty();
+}
+function zavriProjekty() {
+  if (prejmenovavam !== null) ulozPrejmenovani();
+  $('projekty').hidden = true;
+  $('projekt-tl').setAttribute('aria-expanded', 'false');
+}
+function chyba(t) { $('projekt-chyba').textContent = t; $('projekt-chyba').hidden = !t; }
+function vykresliProjekty() {
+  const s = stavProjektu; if (!s) return;
+  $('projekty-seznam').innerHTML = s.projects.map(p => {
+    const on = p.id === s.project;
+    if (p.id === prejmenovavam) {
+      return `<li class="on uprava"><input id="prejmenovat" value="${esc(p.name)}" maxlength="60" spellcheck="false"></li>`;
+    }
+    return `<li class="${on ? 'on' : 'klik'}" data-id="${p.id}">
+      <span class="text">${esc(p.name)}</span>
+      <span class="cisla">${p.today_hm}</span>
+      ${on ? '<button class="prejmenuj">Přejmenovat</button>' : ''}</li>`;
+  }).join('');
+  $('projekty-seznam').querySelectorAll('li.klik').forEach(li => li.onclick = () =>
+    api().set_project(+li.dataset.id).then(() => { zavriProjekty(); obnov(); }));
+  const pr = $('projekty-seznam').querySelector('.prejmenuj');
+  if (pr) pr.onclick = e => { e.stopPropagation(); prejmenovavam = s.project; chyba(''); vykresliProjekty(); };
+  const inp = $('prejmenovat');
+  if (inp) {
+    inp.focus(); inp.select();
+    inp.onkeydown = e => {
+      if (e.key === 'Enter') { e.preventDefault(); ulozPrejmenovani(); }
+      if (e.key === 'Escape') { e.stopPropagation(); prejmenovavam = null; chyba(''); vykresliProjekty(); }
+    };
+  }
+}
+function ulozPrejmenovani() {
+  const inp = $('prejmenovat'), pid = prejmenovavam;
+  if (!inp || pid === null) { prejmenovavam = null; return; }
+  const v = inp.value.trim();
+  prejmenovavam = null;
+  const puvodni = (stavProjektu.projects.find(p => p.id === pid) || {}).name;
+  if (!v || v === puvodni) { vykresliProjekty(); return; }
+  api().rename_project(pid, v).then(ok => {
+    if (!ok) { prejmenovavam = pid; chyba('Tento název už má jiný projekt'); }
+    obnov().then(() => { if (projektyOtevrene()) vykresliProjekty(); if (!ok) $('prejmenovat').value = v; });
+  });
+}
+function zalozProjekt() {
+  const v = $('novy-nazev').value.trim();
+  if (!v) { $('novy-nazev').focus(); return; }
+  api().add_project(v).then(() => { $('novy-nazev').value = ''; zavriProjekty(); obnov(); });
+}
+$('projekt-tl').onclick = () => projektyOtevrene() ? zavriProjekty() : otevriProjekty();
+$('novy-tl').onclick = zalozProjekt;
+$('novy-nazev').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); zalozProjekt(); }
+});
+document.addEventListener('mousedown', e => {
+  if (projektyOtevrene() && !$('projekt-obal').contains(e.target)) zavriProjekty();
+});
+$('p-lista').onclick = () => api().set_bar(!$('p-lista').classList.contains('on')).then(obnov);
+$('p-start').onclick = () => api().set_autostart(!$('p-start').classList.contains('on')).then(obnov);
+
+document.querySelectorAll('.prepinac button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.prepinac button').forEach(x => x.classList.toggle('on', x === b));
+  $('casovac').hidden = b.dataset.tab !== 'casovac';
+  $('prehled').hidden = b.dataset.tab !== 'prehled';
+  if (b.dataset.tab === 'prehled') prehled();
+});
+
+let druh = 'den', posunuti = 0;
+const tip = document.createElement('div'); tip.className = 'tip'; document.body.appendChild(tip);
+function ukazTip(el) {
+  tip.innerHTML = el.dataset.tip; tip.style.display = 'block';
+  const r = el.getBoundingClientRect(), t = tip.getBoundingClientRect();
+  let x = r.left + r.width / 2 - t.width / 2;
+  x = Math.max(8, Math.min(window.innerWidth - t.width - 8, x));
+  tip.style.left = x + 'px'; tip.style.top = (r.top - t.height - 8) + 'px';
+}
+function tipy(root) {
+  root.querySelectorAll('[data-tip]').forEach(el => {
+    el.onmouseenter = () => ukazTip(el);
+    el.onmouseleave = () => tip.style.display = 'none';
+  });
+}
+
+async function prehled() {
+  tip.style.display = 'none';
+  const r = await api().report(druh, posunuti);
+  $('r-nazev').textContent = r.label;
+  $('r-celkem').textContent = r.total;
+  $('r-aktivita').textContent = r.activity;
+  $('r-top').textContent = r.top;
+  $('r-dal').disabled = r.offset >= 0;
+  const g = $('graf'), sez = $('r-seznam');
+  if (r.kind === 'den') {
+    const n = r.axis.length - 1;
+    g.className = 'graf osa';
+    g.innerHTML = `<div class="pas">${r.blocks.map(b =>
+        `<i style="left:${b.l}%;width:max(${b.w}%,4px)" data-tip="<b>${esc(b.tip)}</b>${b.task ? '<br>' + esc(b.task) : ''}"></i>`).join('')}</div>
+      <div class="hodiny">${r.axis.map((h, i) => `<span style="left:${100 * i / n}%">${h}</span>`).join('')}</div>`;
+    sez.innerHTML = r.blocks.length
+      ? '<h2>Bloky práce</h2>' + r.blocks.slice().reverse().map(b => {
+          const [cas, delka] = b.tip.split(', ');
+          return `<div class="radek"><span class="cisla">${cas}</span><span class="text">${esc(b.task)}</span><b class="cisla">${delka}</b></div>`;
+        }).join('')
+      : '<p class="prazdne">Tento den nic</p>';
+  } else {
+    g.className = 'graf sloupce ' + r.kind;
+    g.innerHTML = `<div class="sl">${r.bars.map(b =>
+        `<div class="sloupec" data-tip="<b>${b.tip}</b><br>${b.secs ? b.hm : 'nic'}"><i style="height:${b.secs ? Math.max(b.h, 2) : 0}%"></i></div>`).join('')}</div>
+      <div class="popisky">${r.bars.map((b, i) => `<span>${r.kind === 'tyden' || i % 5 === 0 || i === r.bars.length - 1 ? b.short : ''}</span>`).join('')}</div>`;
+    sez.innerHTML = r.days.length
+      ? '<h2>Po dnech</h2>' + r.days.map(d => `<div class="radek"><span>${d.day}</span><span class="text"></span><b class="cisla">${d.hm}</b></div>`).join('')
+      : '';
+  }
+  tipy(g);
+  $('appky').innerHTML = r.apps.length
+    ? r.apps.map(a => `<div class="app"><div class="app-radek"><span>${esc(a.name)}</span><span>${a.hm}</span></div><div class="pruh"><i style="width:${Math.max(a.pct, 1)}%"></i></div></div>`).join('')
+    : '<p class="prazdne">Zatím nic</p>';
+}
+document.querySelectorAll('#druh button').forEach(b => b.onclick = () => {
+  druh = b.dataset.k; posunuti = 0;
+  document.querySelectorAll('#druh button').forEach(x => x.classList.toggle('on', x === b));
+  prehled();
+});
+$('r-zpet').onclick = () => { posunuti--; prehled(); };
+$('r-dal').onclick = () => { if (posunuti < 0) { posunuti++; prehled(); } };
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (projektyOtevrene()) { zavriProjekty(); return; }
+  api().hide_main();
+});
+
+function obnov() { return api().state().then(vykresli); }
+setInterval(() => { obnov(); if (!$('prehled').hidden && Date.now() % 30000 < 1000) prehled(); }, 1000);
+naApi(obnov);
+</script>
+</body>
+</html>

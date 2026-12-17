@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>Časomíra</title>
+<link rel="stylesheet" href="styl.css">
+</head>
+<body>
+<div class="dotaz">
+  <h1>Časomíra se zastavila</h1>
+  <p id="od"></p>
+  <p class="pryc" id="pryc"></p>
+  <div class="tlacitka">
+    <button class="tl hlavni" id="ne">Pokračovat</button>
+    <button class="tl" id="stop">Nechat zastavené</button>
+    <button class="tl" id="ano">Přesto započítat</button>
+  </div>
+</div>
+<script src="spolecne.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+function vykresli(s) {
+  if (!s.waiting) return;
+  $('od').textContent = `Od ${s.idle_from} se nepočítá, 15 minut bez myši a klávesnice.`;
+  $('pryc').textContent = 'Pryč už ' + s.away;
+}
+function obnov() { return api().state().then(vykresli); }
+$('ano').onclick = () => api().answer('work');
+$('ne').onclick = () => api().answer('break');
+$('stop').onclick = () => api().answer('stop');
+document.addEventListener('keydown', e => { if (e.key === 'Escape') api().answer('stop'); });
+setInterval(obnov, 1000);
+naApi(obnov);
+</script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>Časomíra lišta</title>
+<link rel="stylesheet" href="styl.css">
+</head>
+<body class="lista">
+<div class="lista-obal pywebview-drag-region">
+  <div class="uchyt pywebview-drag-region" title="Přetáhnout">
+    <svg viewBox="0 0 10 16"><circle cx="2" cy="2" r="1.5"/><circle cx="8" cy="2" r="1.5"/><circle cx="2" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="2" cy="14" r="1.5"/><circle cx="8" cy="14" r="1.5"/></svg>
+  </div>
+  <button class="lista-tl" id="tl" aria-label="Start"></button>
+  <div class="lista-ukol" id="ukol" title="Otevřít Časomíru"></div>
+  <div class="lista-cas cisla pywebview-drag-region" id="cas">00:00:00</div>
+  <button class="zavri" id="zavri" aria-label="Schovat lištu">
+    <svg viewBox="0 0 12 12" fill="none" stroke-width="1.6" stroke-linecap="round"><path d="M2 2l8 8M10 2l-8 8"/></svg>
+  </button>
+</div>
+<script src="spolecne.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+function vykresli(s) {
+  $('cas').textContent = s.today_hms;
+  $('ukol').textContent = s.project_name;
+  $('tl').innerHTML = s.running ? IKONA_PAUZA : IKONA_START;
+  $('tl').setAttribute('aria-label', s.running ? 'Pauza' : 'Start');
+}
+function obnov() { return api().state().then(vykresli); }
+$('tl').onclick = () => api().toggle().then(obnov);
+$('ukol').onclick = () => api().show_main();
+$('zavri').onclick = () => api().set_bar(false);
+setInterval(obnov, 1000);
+naApi(obnov);
+</script>
+</body>
+</html>
